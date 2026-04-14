@@ -15,9 +15,11 @@ func Test_SelectClient_WhenOk(t *testing.T) {
 	}
 	defer db.Close()
 
+	store := NewClientStore(db)
+
 	clientID := 1
 
-	client, err := selectClient(db, clientID)
+	client, err := store.Select(clientID)
 	if err != nil {
 		t.Fatal("Ошибка при поиске клиента:", err)
 	}
@@ -35,9 +37,12 @@ func Test_SelectClient_WhenNoClient(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
+
+	store := NewClientStore(db) // ← создаём хранилище
+
 	clientID := -1
 
-	client, err := selectClient(db, clientID)
+	client, err := store.Select(clientID) // ← вызываем Select
 
 	assert.Error(t, err)
 	assert.ErrorIs(t, err, sql.ErrNoRows)
@@ -56,6 +61,8 @@ func Test_InsertClient_ThenSelectAndCheck(t *testing.T) {
 	}
 	defer db.Close()
 
+	store := NewClientStore(db) // ← создаём хранилище
+
 	cl := Client{
 		FIO:      "Test",
 		Login:    "Test",
@@ -63,13 +70,13 @@ func Test_InsertClient_ThenSelectAndCheck(t *testing.T) {
 		Email:    "mail@mail.com",
 	}
 
-	id, err := insertClient(db, cl)
+	id, err := store.Insert(cl) // ← вызываем Insert
 	assert.NoError(t, err)
 	assert.NotZero(t, id)
 
 	cl.ID = id
 
-	clientFromDB, err := selectClient(db, id)
+	clientFromDB, err := store.Select(id) // ← вызываем Select
 	assert.NoError(t, err)
 
 	assert.Equal(t, cl.ID, clientFromDB.ID)
@@ -78,13 +85,14 @@ func Test_InsertClient_ThenSelectAndCheck(t *testing.T) {
 	assert.Equal(t, cl.Birthday, clientFromDB.Birthday)
 	assert.Equal(t, cl.Email, clientFromDB.Email)
 }
-
 func Test_InsertClient_DeleteClient_ThenCheck(t *testing.T) {
 	db, err := sql.Open("sqlite", "demo.db")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer db.Close()
+
+	store := NewClientStore(db) // ← создаём хранилище
 
 	cl := Client{
 		FIO:      "Test",
@@ -93,17 +101,17 @@ func Test_InsertClient_DeleteClient_ThenCheck(t *testing.T) {
 		Email:    "mail@mail.com",
 	}
 
-	id, err := insertClient(db, cl)
+	id, err := store.Insert(cl) // ← Insert
 	assert.NoError(t, err)
-
 	assert.NotZero(t, id)
-	_, err = selectClient(db, id)
 
+	_, err = store.Select(id) // ← Select
 	assert.NoError(t, err)
-	err = deleteClient(db, id)
 
+	err = store.Delete(id) // ← Delete
 	assert.NoError(t, err)
-	_, err = selectClient(db, id)
 
+	_, err = store.Select(id) // ← Select
+	assert.Error(t, err)
 	assert.ErrorIs(t, err, sql.ErrNoRows)
 }
